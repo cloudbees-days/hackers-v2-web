@@ -13,16 +13,58 @@ on:
       environment:
         type: string
         required: true
+  workflow_dispatch:
+    inputs:
+      artifact-id:
+        type: string
+        required: true
+      artifactVersion:
+        type: string
+        required: true
+        default: latest
+      environment:
+        type: string
+        required: true
 
 jobs:
   deploy:
-    uses: cloudbees-days/hackers-v2-workflows/helm-deploy.yaml
-    vars: inherit
-    secrets: inherit
-    with:
-      artifact-id: ${{ inputs.artifact-id }}
-      artifactVersion: ${{ inputs.artifactVersion }}
-      environment: ${{ inputs.environment }}
-      hostname: hackers-web.${{ inputs.environment }}.preview.cb-demos.io
-      appName: hackers-web
-      repo: cloudbees-days/hackers-v2-web
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Checkout
+        uses: cloudbees-io/checkout@v1
+        with:
+          repository: cloudbees-days/hackers-v2-web
+      - uses: cloudbees-days/setup-kubeconfig
+        name: Set kubeconfig
+        with:
+          kubeconfig: ${{ secrets.KUBECONFIG }}
+      - id: install-chart
+        name: Install helm chart
+        uses: cloudbees-io/helm-install@v1
+        with:
+          chart-location: ${{ cloudbees.workspace }}/chart
+          release-name: hackers-web
+          namespace: ${{ vars.namespace }}
+          values: |
+            image:
+              repository: ${{ vars.DOCKER_USER }}/hackers-web
+              tag: ${{ inputs.artifactVersion }}
+            hostname: hackers.${{ inputs.environment }}.preview.cb-demos.io
+            config:
+              fmKey: ${{ secrets.FM_TOKEN }}
+              apiUrl: https://hackers-api.${{ inputs.environment }}.preview.cb-demos.io/api
+              authUrl: https://hackers-auth.${{ inputs.environment }}.preview.cb-demos.io
+      - name: Register deployed artifact
+        uses: cloudbees-io/register-deployed-artifact@v2
+        with:
+          artifact-id: ${{ inputs.artifact-id }}
+          target-environment: ${{ inputs.environment }}
+      - name: Publish evidence
+        uses: cloudbees-io/publish-evidence-item@v1
+        with:
+          content: |-
+            ## Deployed environment
+            [Dev frontend](https://hackers.${{ inputs.environment }}.preview.cb-demos.io/)
+
+            Running hackers-web:${{ inputs.artifactVersion }}
+          format: MARKDOWN
