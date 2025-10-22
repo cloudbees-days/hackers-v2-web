@@ -51,7 +51,7 @@ jobs:
               tag: ${{ inputs.artifactVersion }}
             hostname: hackers.${{ inputs.environment }}.preview.cb-demos.io
             config:
-              fmKey: ${{ secrets.FM_TOKEN }}
+              fmKey: ${{ vars.FM_TOKEN }}
               apiUrl: https://hackers-api.${{ inputs.environment }}.preview.cb-demos.io/api
               authUrl: https://hackers-auth.${{ inputs.environment }}.preview.cb-demos.io
       - name: Register deployed artifact
